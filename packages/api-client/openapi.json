@@ -59,6 +59,99 @@
         ]
       }
     },
+    "/v1/check/file": {
+      "post": {
+        "operationId": "Check_checkFile",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "file"
+                ],
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "The file to check, any type. Analysed in memory and never stored."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No file in the \"file\" field, or an empty one."
+          },
+          "413": {
+            "description": "The file is over the size limit (32 MiB by default)."
+          },
+          "429": {
+            "description": ""
+          },
+          "503": {
+            "description": "Temporarily unavailable."
+          }
+        },
+        "tags": [
+          "check"
+        ]
+      }
+    },
+    "/v1/check/hash": {
+      "post": {
+        "operationId": "Check_checkHash",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckHashDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a SHA-256 in hex."
+          },
+          "429": {
+            "description": ""
+          },
+          "503": {
+            "description": "Temporarily unavailable."
+          }
+        },
+        "tags": [
+          "check"
+        ]
+      }
+    },
     "/v1/reports": {
       "post": {
         "operationId": "Reports_create",
@@ -89,30 +182,6 @@
           },
           "429": {
             "description": ""
-          }
-        },
-        "tags": [
-          "reports"
-        ]
-      }
-    },
-    "/v1/reports/trending": {
-      "get": {
-        "operationId": "Reports_trending",
-        "parameters": [],
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TrendingDomain"
-                  }
-                }
-              }
-            }
           }
         },
         "tags": [
@@ -195,6 +264,233 @@
           "message"
         ]
       },
+      "FileLookup": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "description": "Registry name, with its credit."
+          },
+          "checked_at": {
+            "type": "string",
+            "description": "When it was asked (UTC)."
+          },
+          "message": {
+            "type": "object",
+            "description": "Its answer in plain words, by language.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "first_seen": {
+            "type": "string",
+            "nullable": true
+          },
+          "family": {
+            "type": "string",
+            "nullable": true,
+            "description": "Malware family."
+          }
+        },
+        "required": [
+          "source",
+          "checked_at",
+          "message"
+        ]
+      },
+      "FileArchive": {
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "number",
+            "nullable": true
+          },
+          "has_program": {
+            "type": "boolean"
+          },
+          "encrypted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entries",
+          "has_program",
+          "encrypted"
+        ]
+      },
+      "FileApk": {
+        "type": "object",
+        "properties": {
+          "package": {
+            "type": "string",
+            "nullable": true,
+            "description": "Android package name."
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "description": "App name as shown on the phone."
+          },
+          "signer": {
+            "type": "string",
+            "nullable": true,
+            "description": "Who signed the app."
+          }
+        },
+        "required": [
+          "package",
+          "label",
+          "signer"
+        ]
+      },
+      "IosKind": {
+        "type": "string",
+        "enum": [
+          "profile",
+          "ipa",
+          "manifest"
+        ]
+      },
+      "FileIos": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/IosKind"
+              }
+            ]
+          },
+          "organization": {
+            "type": "string",
+            "nullable": true
+          },
+          "display_name": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "kind",
+          "organization",
+          "display_name"
+        ]
+      },
+      "FileCard": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "description": "File name, sanitised."
+          },
+          "type": {
+            "type": "object",
+            "description": "What the file really is, by language.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "size": {
+            "type": "number",
+            "nullable": true,
+            "description": "Size in bytes."
+          },
+          "source": {
+            "type": "string",
+            "nullable": true,
+            "description": "Domain the file comes from."
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true,
+            "description": "SHA-256 to copy, when taken."
+          },
+          "no_hash": {
+            "type": "object",
+            "nullable": true,
+            "description": "Why no SHA-256 was taken, by language.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "lookups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FileLookup"
+            }
+          },
+          "archive": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FileArchive"
+              }
+            ]
+          },
+          "advice": {
+            "type": "object",
+            "nullable": true,
+            "description": "What to do, by language.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "checked": {
+            "type": "boolean",
+            "description": "False when the file contents could not be read."
+          },
+          "note": {
+            "type": "object",
+            "nullable": true,
+            "description": "What the check could not do, by language (no QR code found in a picture).",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "unread_only": {
+            "type": "boolean",
+            "description": "True when the verdict is medium only because the file could not be read: nothing was found against it."
+          },
+          "links_found": {
+            "type": "number",
+            "description": "Links found inside the file."
+          },
+          "qr_found": {
+            "type": "number",
+            "description": "QR codes found inside the file."
+          },
+          "apk": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FileApk"
+              }
+            ]
+          },
+          "ios": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FileIos"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "type",
+          "size",
+          "source",
+          "sha256",
+          "no_hash",
+          "lookups"
+        ]
+      },
       "CheckResult": {
         "type": "object",
         "properties": {
@@ -224,10 +520,32 @@
             "nullable": true,
             "description": "Base64 JPEG of the page behind the link, when it could be opened."
           },
+          "no_preview": {
+            "type": "object",
+            "description": "Why there is no preview, by language. Absent when there is one or the reason is not known.",
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "reasons": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Reason"
+            }
+          },
+          "file": {
+            "description": "The file the check was about, when there was one. Absent otherwise.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FileCard"
+              }
+            ]
+          },
+          "next_step": {
+            "type": "object",
+            "description": "The one thing to do now, by language, when a link could not be verified. Absent otherwise.",
+            "additionalProperties": {
+              "type": "string"
             }
           }
         },
@@ -235,6 +553,20 @@
           "verdict",
           "unverified",
           "reasons"
+        ]
+      },
+      "CheckHashDto": {
+        "type": "object",
+        "properties": {
+          "sha256": {
+            "type": "string",
+            "description": "SHA-256 of a file too large to send, as 64 hex digits. Only this value is looked up.",
+            "pattern": "^[0-9a-fA-F]{64}$",
+            "example": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+          }
+        },
+        "required": [
+          "sha256"
         ]
       },
       "ReportCategory": {
@@ -297,22 +629,6 @@
         "required": [
           "id",
           "createdAt"
-        ]
-      },
-      "TrendingDomain": {
-        "type": "object",
-        "properties": {
-          "registeredDomain": {
-            "type": "string"
-          },
-          "reports": {
-            "type": "number",
-            "description": "Reports in the last 7 days."
-          }
-        },
-        "required": [
-          "registeredDomain",
-          "reports"
         ]
       }
     }

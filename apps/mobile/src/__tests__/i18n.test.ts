@@ -58,6 +58,15 @@ describe('strings', () => {
     expect(t(lang).helpEmergency(null)).not.toMatch(/\d/);
   });
 
+  it.each(LANGS)('%s explains the file checks', (lang) => {
+    const s = t(lang);
+    // The privacy promise says what leaves the phone for a file: only its SHA-256.
+    expect(s.privacyPoints.some((point) => point.includes('SHA-256'))).toBe(true);
+    expect(s.fileTooLarge).toContain('32');
+    expect(Object.keys(s.fileHeadline).sort()).toEqual(['high', 'low', 'medium', 'unverified']);
+    expect(s.file.unchecked).not.toBe(s.verdict.low);
+  });
+
   it('names every language in that language', () => {
     expect(LANG_NAMES).toEqual({
       tr: 'Türkçe',

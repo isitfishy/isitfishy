@@ -4,6 +4,8 @@ FROM node:26-alpine AS build
 RUN npm install -g pnpm@11.7.0
 WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml .npmrc ./
+# Patches to dependencies are listed in pnpm-workspace.yaml; the install needs them all.
+COPY patches patches
 COPY apps/api/package.json apps/api/
 RUN pnpm install --frozen-lockfile --filter @isitfishy/api...
 COPY apps/api apps/api

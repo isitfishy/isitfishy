@@ -1,5 +1,6 @@
 import { createApiClient } from '@isitfishy/api-client';
 import Constants from 'expo-constants';
+import type { FileApi } from './files';
 
 const API_PORT = 3000;
 
@@ -19,3 +20,9 @@ export const API_URL = resolveApiUrl(
 );
 
 export const api = createApiClient({ baseUrl: API_URL });
+
+/** The file calls of the client, in the shape the file check uses. */
+export const fileApi: FileApi = {
+  checkFile: (file) => api.checkFile(file),
+  checkHash: (sha256) => api.checkHash(sha256),
+};

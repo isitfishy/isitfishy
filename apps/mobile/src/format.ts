@@ -23,6 +23,15 @@ export function reassurances(result: CheckResult, lang: Lang): string[] {
 }
 
 /**
+ * The one thing to do now about a link that could not be verified, or null when the server
+ * sent none: an older server, or a result that is not about an unverified link.
+ */
+export function nextStep(result: CheckResult, lang: Lang): string | null {
+  const step = result.next_step;
+  return step ? (step[lang] ?? step.en ?? step.tr ?? null) : null;
+}
+
+/**
  * A link that cannot be tapped by accident: hxxps://ptt-kargo[.]xyz. The query and fragment
  * are dropped, since they can carry a tracking code that identifies the person it was sent to.
  */
@@ -39,11 +48,18 @@ function defangText(text: string): string {
   return text.replace(/\bhttp/gi, 'hxxp').replace(/([\p{L}\p{N}-])\.(?=[\p{L}\p{N}])/gu, '$1[.]');
 }
 
-/** How a result is shown: a low verdict the server could not back up is "unverified". */
+/**
+ * How a result is shown: a low verdict the server could not back up is "unverified", and so is
+ * a file that is suspicious only because it could not be read. Nothing was found against such
+ * a file, so it gets no warning-sign wording and no stop panel.
+ */
 export type Shown = CheckResult['verdict'] | 'unverified';
 
 export function shown(result: CheckResult): Shown {
-  return result.verdict === 'low' && result.unverified ? 'unverified' : result.verdict;
+  if (!result.unverified) return result.verdict;
+  if (result.verdict === 'low') return 'unverified';
+  const unreadOnly = result.file?.unread_only === true;
+  return result.verdict === 'medium' && unreadOnly ? 'unverified' : result.verdict;
 }
 
 /**
@@ -54,7 +70,9 @@ export function familyMessage(result: CheckResult, lang: Lang): string {
   const s = t(lang);
   const top = [...evidence(result, lang), ...reasons(result, lang)].slice(0, 3).map(defangText);
   const link = result.link;
-  const parts = [`${s.verdict[shown(result)]}: ${s.headline[shown(result)]}`];
+  const isFile = Boolean((result as { file?: unknown }).file);
+  const headline = isFile ? s.fileHeadline[shown(result)] : s.headline[shown(result)];
+  const parts = [`${s.verdict[shown(result)]}: ${headline}`];
   if (top.length > 0) parts.push(`${s.shareWhy}\n${top.map((line) => `- ${line}`).join('\n')}`);
   if (link) parts.push(`${s.shareLink}\n${defang(link)}`);
   parts.push(s.shareFooter);

@@ -2,6 +2,7 @@ import {
   defang,
   evidence,
   familyMessage,
+  nextStep,
   openable,
   reasons,
   reassurances,
@@ -47,6 +48,23 @@ describe('reason groups', () => {
       reasons: [{ group: 'warning', message: { tr: 'Sadece Türkçe' } }],
     };
     expect(reasons(onlyTr, 'fr')).toEqual(['Sadece Türkçe']);
+  });
+});
+
+describe('nextStep', () => {
+  const step = { en: 'Check again tomorrow.', tr: 'Yarın yeniden kontrol et.' };
+
+  it('gives the step in the app language', () => {
+    expect(nextStep({ ...base, next_step: step }, 'tr')).toBe('Yarın yeniden kontrol et.');
+  });
+
+  it('falls back to English, then Turkish, when a translation is missing', () => {
+    expect(nextStep({ ...base, next_step: step }, 'de')).toBe('Check again tomorrow.');
+    expect(nextStep({ ...base, next_step: { tr: step.tr } }, 'fr')).toBe(step.tr);
+  });
+
+  it('is null when the server sent no step', () => {
+    expect(nextStep(base, 'en')).toBeNull();
   });
 });
 
@@ -150,5 +168,15 @@ describe('shown', () => {
 
   it('keeps medium and high as they are', () => {
     expect(shown({ ...base, verdict: 'high', unverified: true })).toBe('high');
+    expect(shown({ ...base, verdict: 'medium', unverified: true })).toBe('medium');
+  });
+
+  it('shows a file suspicious only because it could not be read as unverified', () => {
+    const file = { unread_only: true } as CheckResult['file'];
+    expect(shown({ ...base, verdict: 'medium', unverified: true, file })).toBe('unverified');
+    expect(shown({ ...base, verdict: 'medium', unverified: false, file })).toBe('medium');
+    expect(shown({ ...base, verdict: 'high', unverified: true, file })).toBe('high');
+    const found = { unread_only: false } as CheckResult['file'];
+    expect(shown({ ...base, verdict: 'medium', unverified: true, file: found })).toBe('medium');
   });
 });

@@ -91,6 +91,8 @@ Settings you are most likely to change, in `values.yaml`:
 | `scorer.image.repository`, `scorer.image.tag` | none (required), `""` (the chart's `appVersion`) | Scorer image: `ghcr.io/isitfishy/isitfishy-stub-scorer` or your own scorer |
 | `scorer.port`, `scorer.env`, `scorer.existingSecret` | `8000`, none, none | Port and settings for your scorer; see `deploy/README.md` |
 | `api.scorerTimeoutMs` | `75000` | How long the API waits for the scorer |
+| `api.fileTimeoutMs` | `120000` | How long the API waits for the scorer on a file check |
+| `api.fileMaxBytes` | `""` (32 MiB) | Largest file `POST /v1/check/file` accepts, in bytes |
 | `admin.tokenSecret` | `isitfishy-admin` | Secret for the review routes; `""` leaves them unwired |
 | `postgres.size` | `5Gi` | Database volume |
 | `backup.schedule`, `backup.keep` | `30 2 * * *`, `7` | Daily `pg_dump` and how many dumps to keep |
@@ -121,6 +123,10 @@ The API reads these environment variables:
 | `DATABASE_URL` | none, required | PostgreSQL connection string |
 | `SCORER_URL` | `http://localhost:8000` | Base URL of the scoring service; the API calls `SCORER_URL/v1/check` |
 | `SCORER_TIMEOUT_MS` | `75000` | Time to wait for the scorer before answering 503 |
+| `FILE_TIMEOUT_MS` | `120000` | The same for a file check; never less than `SCORER_TIMEOUT_MS` |
+| `FILE_MAX_BYTES` | `33554432` | Largest file accepted, in bytes; larger uploads get 413 |
+| `FILE_CONCURRENCY` | `4` | Uploads held in memory at once; more get 503 before they are read |
+| `FILE_UPLOAD_TIMEOUT_MS` | `60000` | How long a whole upload may take to arrive before it is dropped |
 | `ADMIN_TOKEN` | unset | Bearer token for `/v1/admin/*`, which the review page at `/admin` calls; unset makes those routes answer 503 |
 | `ENABLE_DOCS` | unset | `1` serves Swagger UI at `/docs` |
 | `TRUST_PROXY_HOPS` | `1` | Number of proxies in front of the API that add to `X-Forwarded-For` |

@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { ReportCategory, ReportKind, ReviewStatus } from '@prisma/client';
+import { ReportCategory, ReportKind } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { ScorerClient } from '../scorer/scorer.client';
-import { CreateReportDto, ReportView, TrendingDomain } from './reports.dto';
+import { CreateReportDto, ReportView } from './reports.dto';
 
 /**
  * Drops the query string and fragment: they often carry per-victim tracking tokens,
@@ -43,24 +43,5 @@ export class ReportsService {
       },
       select: { id: true, createdAt: true },
     });
-  }
-
-  /** Most reported domains in the last `days` days, for the public trends page. */
-  async topDomains(days = 7, limit = 20): Promise<TrendingDomain[]> {
-    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
-    const rows = await this.prisma.report.groupBy({
-      by: ['registeredDomain'],
-      // Disputed warnings are feedback on the app, not scam reports, and reports an
-      // admin rejected do not count.
-      where: {
-        createdAt: { gte: since },
-        kind: ReportKind.SCAM,
-        status: { not: ReviewStatus.REJECTED },
-      },
-      _count: { _all: true },
-      orderBy: { _count: { registeredDomain: 'desc' } },
-      take: limit,
-    });
-    return rows.map((r) => ({ registeredDomain: r.registeredDomain, reports: r._count._all }));
   }
 }

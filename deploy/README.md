@@ -39,7 +39,8 @@ development and demos.
 ### Contract
 
 The API reaches the scorer at `http://scorer:8000` (`SCORER_URL`) and gives up after
-`api.scorerTimeoutMs` (`SCORER_TIMEOUT_MS`, 75 s by default).
+`api.scorerTimeoutMs` (`SCORER_TIMEOUT_MS`, 75 s by default), or after
+`api.fileTimeoutMs` (`FILE_TIMEOUT_MS`, 120 s by default) for a file check.
 
 `POST /v1/check` with a JSON body:
 
@@ -73,6 +74,19 @@ answers `200` with:
   `null`.
 - `report` is kept with user reports and never returned to clients. It may be `null`.
 - A non-2xx status, a connection error or a timeout makes the API answer `503`.
+
+`POST /v1/file` with a `multipart/form-data` body holding one part named `file` (the bytes
+the user sent, with their file name and declared type) answers with the same shape. The
+API streams the file from memory and does not keep it. `public` may then carry a `file`
+object describing the file (its type, size, SHA-256, what was found in it and advice); the
+full shape is `FileCard` in `apps/api/src/scorer/scorer.types.ts`. A `413` from the scorer
+is passed on to the client as `413`; any other failure is a `503`.
+
+`POST /v1/hash` with a JSON body `{ "sha256": "<64 lowercase hex digits>" }` looks up a file
+that is too large to send, by its SHA-256 only, and answers with the same shape.
+
+A scorer without these two routes still works for links and messages; file checks then
+answer `503`.
 
 `GET /healthz` must answer `200` once the scorer is ready; the startup, readiness and
 liveness probes use it. The types live in `apps/api/src/scorer/scorer.types.ts`.
@@ -137,11 +151,39 @@ Every container has CPU and memory requests and limits (`*.resources` in `values
 API, scorer and PostgreSQL have a startup probe (up to five minutes for migrations, scorer
 start-up or crash recovery), a readiness probe and a liveness probe.
 
+## File checks
+
+`POST /v1/check/file` takes one file in a multipart field named `file`, of any type, and
+`POST /v1/check/hash` takes `{ "sha256": "..." }` for files too large to send. The file is
+kept in memory while it is checked and then dropped: it is never written to disk, and its
+name and contents are never logged.
+
+| Value | Environment variable | Default | Purpose |
+| --- | --- | --- | --- |
+| `api.fileMaxBytes` | `FILE_MAX_BYTES` | 32 MiB (`33554432`) | Largest file accepted; larger uploads get `413` |
+| `api.fileTimeoutMs` | `FILE_TIMEOUT_MS` | `120000` | How long a file check may take at the scorer |
+| `api.fileConcurrency` | `FILE_CONCURRENCY` | `4` | Uploads held in memory at once; more get `503` before they are read |
+| `api.fileUploadTimeoutMs` | `FILE_UPLOAD_TIMEOUT_MS` | `60000` | How long a whole upload may take to arrive before it is dropped |
+
+An upload whose declared length is already over the limit is refused before it is read;
+otherwise the limit is enforced on the bytes received. JSON bodies are limited to 100 kB.
+
+Each file being checked is held in the API's memory, briefly twice while it is received, so
+the API holds at most `fileConcurrency` uploads at once and drops one that is still arriving
+after `fileUploadTimeoutMs`. Keep `api.resources.limits.memory` above
+`fileConcurrency x 2 x fileMaxBytes` plus about 150Mi: the defaults (4 x 64Mi + 150Mi) fit
+in 512Mi. Raise both together if many people send large files at once.
+
+Do not put a buffering middleware in front of the API to cap request sizes. Traefik's
+buffering middleware writes bodies above its memory threshold to disk, which would put
+uploaded files on disk.
+
 ## Client addresses and rate limits
 
 The API limits requests per client address (`POST /v1/check` 20 a minute, `POST /v1/reports`
-10 a minute). On k3s the bundled Traefik Service defaults to `externalTrafficPolicy:
-Cluster`, which rewrites the source address, so every client would share one limit. Apply
+10 a minute, `POST /v1/check/file` 10 a minute, `POST /v1/check/hash` 20 a minute). On k3s
+the bundled Traefik Service defaults to `externalTrafficPolicy: Cluster`, which rewrites
+the source address, so every client would share one limit. Apply
 `deploy/traefik-config.yaml` once to keep the real address:
 
 ```bash

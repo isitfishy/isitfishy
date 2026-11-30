@@ -95,8 +95,10 @@ uvx zensical@0.0.74 build --strict
    `tools/stub-scorer`, smoke-tests it and pushes `ghcr.io/isitfishy/isitfishy-stub-scorer:X.Y.Z`
    and `:latest`. It fails without pushing if the tag and `appVersion` differ, because the
    chart pulls the `appVersion` tag by default.
-3. Publish a GitHub release for the tag. Once `PUBLIC_API_URL` is set, the `release`
-   workflow attaches an Android APK to it.
+3. Publish a GitHub release for the tag. The `release` workflow attaches an Android APK to
+   it once a release signing key is configured and the `PUBLIC_API_URL` repository variable
+   is set to the API's `https` address. Release signing is not set up yet and the job
+   refuses a debug-signed package, so leave the variable unset for now.
 
 The first release is `v0.1.0`, the chart's current `appVersion`. A package pushed to GitHub
 Container Registry for the first time is private: make it public in the package settings

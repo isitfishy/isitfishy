@@ -62,22 +62,3 @@ describe('ReportsService.create', () => {
     await expect(service.create({ url: 'not a link' })).rejects.toBeInstanceOf(BadRequestException);
   });
 });
-
-describe('ReportsService.topDomains', () => {
-  it('counts only scam reports an admin did not reject', async () => {
-    const groupBy = jest
-      .fn()
-      .mockResolvedValue([{ registeredDomain: 'ptt-teslimat.xyz', _count: { _all: 3 } }]);
-    const prisma = { report: { groupBy } } as unknown as PrismaService;
-    const service = new ReportsService(prisma, {} as ScorerClient);
-
-    await expect(service.topDomains()).resolves.toEqual([
-      { registeredDomain: 'ptt-teslimat.xyz', reports: 3 },
-    ]);
-    const { where } = (groupBy.mock.calls as unknown[][])[0][0] as {
-      where: Record<string, unknown>;
-    };
-    expect(where.kind).toBe('SCAM');
-    expect(where.status).toEqual({ not: 'REJECTED' });
-  });
-});

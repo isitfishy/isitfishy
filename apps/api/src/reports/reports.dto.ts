@@ -30,11 +30,3 @@ export class ReportView {
   @ApiProperty()
   createdAt!: Date;
 }
-
-export class TrendingDomain {
-  @ApiProperty()
-  registeredDomain!: string;
-
-  @ApiProperty({ description: 'Reports in the last 7 days.' })
-  reports!: number;
-}

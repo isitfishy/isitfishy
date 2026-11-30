@@ -12,7 +12,7 @@ enum ReportKind {
   NOT_SCAM
 }
 
-/// Set by an admin. REJECTED reports drop out of trends.
+/// Set by an admin.
 enum ReviewStatus {
   PENDING
   CONFIRMED

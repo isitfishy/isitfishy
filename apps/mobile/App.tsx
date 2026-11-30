@@ -2,6 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Clipboard from 'expo-clipboard';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
+import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { useShareIntent } from 'expo-share-intent';
 import {
   Lexend_400Regular,
@@ -23,11 +25,24 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 import type { CheckResult } from '@isitfishy/api-client';
-import { api } from './src/api';
+import { api, fileApi } from './src/api';
 import { History, Progress, SettingsSheet } from './src/components/Panels';
 import { ResultCard } from './src/components/ResultCard';
+import {
+  deviceFileAccess,
+  discardPickerCopy,
+  discardSharedCopy,
+  sweepSharedCopies,
+} from './src/fileAccess';
+import { checkPickedFile, displayName, type PickedFile, pickedAsset, sharedFile } from './src/files';
 import { sharedText } from './src/format';
-import { addToHistory, type HistoryEntry, loadHistory, saveHistory } from './src/history';
+import {
+  addToHistory,
+  fileEntry,
+  type HistoryEntry,
+  loadHistory,
+  saveHistory,
+} from './src/history';
 import { t } from './src/i18n';
 import { LanguageProvider, useLang } from './src/language';
 import { Finder } from './src/components/Finder';
@@ -36,6 +51,8 @@ import { FONTS, type Theme, ThemeProvider, useTheme } from './src/theme';
 // Expo Go and the web have no share extension; sharing works in development and store builds.
 const shareDisabled =
   Platform.OS === 'web' || Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
+// Uploads send the file by its address on the phone, which the web has no equivalent of.
+const filesEnabled = Platform.OS !== 'web';
 
 export default function App() {
   // The splash screen stays up until Lexend is ready, so no text jumps between faces.
@@ -53,7 +70,7 @@ export default function App() {
 }
 
 /** Errors are kept as keys so they follow a language change like everything else. */
-type ErrorKey = 'error' | 'clipboardEmpty' | 'cameraDenied';
+type ErrorKey = 'error' | 'clipboardEmpty' | 'cameraDenied' | 'fileOpenFailed';
 
 function CheckScreen() {
   const theme = useTheme();
@@ -101,16 +118,87 @@ function CheckScreen() {
     }
   }
 
-  // A message shared from SMS, a browser or a chat app is checked straight away.
+  /**
+   * Checks a chosen or shared file. Only its name and the result go into history. The copy a
+   * picker or the share sheet made for the app is deleted afterwards, with any copy an earlier
+   * share left behind.
+   */
+  async function runFile(file: PickedFile, source: 'picker' | 'share') {
+    if (loading) return;
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setInput('');
+    try {
+      const checked = await checkPickedFile(file, fileApi, deviceFileAccess);
+      setResult(checked);
+      setShownCount((n) => n + 1);
+      const entry = fileEntry(displayName(file.name), checked, new Date().toISOString());
+      const next = addToHistory(history, entry);
+      setHistory(next);
+      void saveHistory(next);
+    } catch {
+      setError('error');
+    } finally {
+      if (source === 'picker') discardPickerCopy(file.uri);
+      else discardSharedCopy(file.uri);
+      sweepSharedCopies();
+      setLoading(false);
+    }
+  }
+
+  // A message or file shared from SMS, a browser, a chat app or Files is checked straight away.
   useEffect(() => {
     if (!hasShareIntent) return;
+    const file = sharedFile(shareIntent);
     const text = sharedText(shareIntent);
     resetShareIntent();
-    if (text) {
+    if (file) {
+      void runFile(file, 'share');
+    } else if (text) {
       setInput(text);
       void run(text);
     }
   }, [hasShareIntent]);
+
+  async function pickFile() {
+    try {
+      const chosen = await DocumentPicker.getDocumentAsync({
+        type: '*/*',
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (chosen.canceled) return;
+      const file = pickedAsset(chosen);
+      if (file) void runFile(file, 'picker');
+      else setError('fileOpenFailed');
+    } catch {
+      setError('fileOpenFailed');
+    }
+  }
+
+  // The image is uploaded as it is; the service finds and reads the QR code in it.
+  async function pickQrImage() {
+    try {
+      const chosen = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        allowsMultipleSelection: false,
+        base64: false,
+        exif: false,
+        quality: 1,
+        // iPhone photos are HEIC, which the service cannot decode; ask iOS for a JPEG copy.
+        preferredAssetRepresentationMode:
+          ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Compatible,
+      });
+      if (chosen.canceled) return;
+      const file = pickedAsset(chosen);
+      if (file) void runFile(file, 'picker');
+      else setError('fileOpenFailed');
+    } catch {
+      setError('fileOpenFailed');
+    }
+  }
 
   async function paste() {
     const text = await Clipboard.getStringAsync();
@@ -214,6 +302,28 @@ function CheckScreen() {
               <Ionicons name="qr-code-outline" size={16} color={theme.text} />
               <Text style={styles.chipText}>{s.scan}</Text>
             </Pressable>
+            {filesEnabled && (
+              <Pressable
+                style={styles.chip}
+                onPress={() => void pickFile()}
+                accessibilityRole="button"
+                testID="pick-file"
+              >
+                <Ionicons name="document-attach-outline" size={16} color={theme.text} />
+                <Text style={styles.chipText}>{s.pickFile}</Text>
+              </Pressable>
+            )}
+            {filesEnabled && (
+              <Pressable
+                style={styles.chip}
+                onPress={() => void pickQrImage()}
+                accessibilityRole="button"
+                testID="qr-image"
+              >
+                <Ionicons name="image-outline" size={16} color={theme.text} />
+                <Text style={styles.chipText}>{s.qrFromImage}</Text>
+              </Pressable>
+            )}
             {input.length > 0 && (
               <Pressable style={styles.chip} onPress={clearInput}>
                 <Ionicons name="close" size={16} color={theme.text} />
@@ -261,7 +371,8 @@ function CheckScreen() {
             lang={lang}
             entries={history}
             onOpen={(entry) => {
-              setInput(entry.input);
+              // A file's name is not something to check as text, so it stays out of the input.
+              setInput(entry.kind === 'file' ? '' : entry.input);
               setResult(entry.result);
               setShownCount((n) => n + 1);
               setError(null);

@@ -30,7 +30,7 @@ See [Mobile app](mobile.md) for running and building it.
 - validates input and passes checks to the scoring service, returning only the public part
   of the answer to the app;
 - stores links that users report as scams, or as wrongly flagged, without their query
-  string, and lists the most reported domains of the last week;
+  string;
 - serves a small review page for reports, protected by a token;
 - limits requests per client address;
 - describes itself with an OpenAPI document.

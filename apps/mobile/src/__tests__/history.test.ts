@@ -1,6 +1,13 @@
 import type { CheckResult } from '@isitfishy/api-client';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { addToHistory, type HistoryEntry, loadHistory, preview } from '../history';
+import {
+  addToHistory,
+  fileEntry,
+  type HistoryEntry,
+  loadHistory,
+  preview,
+  saveHistory,
+} from '../history';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
@@ -42,9 +49,64 @@ describe('loadHistory', () => {
   });
 });
 
+describe('files', () => {
+  const fileResult = {
+    ...result,
+    file: { name: 'kargo.apk', sha256: 'a'.repeat(64), checked: true },
+  } as CheckResult;
+
+  it('keeps only the name, the time and the result', () => {
+    const entry = fileEntry('kargo.apk', fileResult, '1');
+    // Anything else handed in, such as where the file sits on the phone, is not kept.
+    const sneaky = { ...entry, uri: 'file:///cache/kargo.apk', bytes: 'UEsDBA==' } as HistoryEntry;
+    const [kept] = addToHistory([], sneaky);
+    expect(Object.keys(kept).sort()).toEqual(['checkedAt', 'input', 'kind', 'result']);
+    expect(kept).toEqual({
+      input: 'kargo.apk',
+      checkedAt: '1',
+      result: { ...fileResult, preview: null },
+      kind: 'file',
+    });
+  });
+
+  it('never writes a file address or contents to storage', async () => {
+    const entry = fileEntry('kargo.apk', fileResult, '1');
+    const sneaky = { ...entry, uri: 'file:///cache/kargo.apk' } as HistoryEntry;
+    await saveHistory(addToHistory([], sneaky));
+    const raw = (await AsyncStorage.getItem('isitfishy.history.v2')) ?? '';
+    expect(raw).toContain('kargo.apk');
+    expect(raw).not.toContain('file://');
+  });
+
+  it('keeps a file and a text check with the same wording apart', () => {
+    const list = addToHistory([entry('kargo.apk', '1')], fileEntry('kargo.apk', fileResult, '2'));
+    expect(list.map((e) => e.kind ?? 'text')).toEqual(['file', 'text']);
+  });
+
+  it('replaces an older check of the same file name', () => {
+    const list = addToHistory([fileEntry('a.pdf', fileResult, '1')], fileEntry('a.pdf', fileResult, '2'));
+    expect(list.map((e) => e.checkedAt)).toEqual(['2']);
+  });
+});
+
 describe('page image', () => {
   it('is not kept in history', () => {
     const withImage = { ...entry('a', '1'), result: { ...result, preview: 'aGVsbG8=' } };
     expect(addToHistory([], withImage)[0].result.preview).toBeNull();
+  });
+
+  it('does not keep why a picture was missing either', () => {
+    const why = { en: 'Pictures of pages are not available right now.' };
+    const without = { ...entry('a', '1'), result: { ...result, preview: null, no_preview: why } };
+    expect(addToHistory([], without)[0].result).not.toHaveProperty('no_preview');
+  });
+
+  it('drops a reason that an earlier version of the app saved', async () => {
+    const why = { en: 'Pictures of pages are not available right now.' };
+    const saved = { ...entry('a', '1'), result: { ...result, preview: null, no_preview: why } };
+    await AsyncStorage.setItem('isitfishy.history.v2', JSON.stringify([saved]));
+    const [loaded] = await loadHistory();
+    expect(loaded).toEqual({ ...entry('a', '1'), result: { ...result, preview: null } });
+    expect(loaded.result).not.toHaveProperty('no_preview');
   });
 });

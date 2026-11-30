@@ -39,3 +39,8 @@ overrides:
   deepmerge-ts@<8: ^8.0.0
   glob@>=9 <14.0.2: ^14.0.4
   minimatch@>=7 <11.0.1: ^11.0.6
+# The mobile app patches expo-share-intent; filtered installs of other apps (the API image)
+# never include that package, so an unused patch is not an error.
+allowUnusedPatches: true
+patchedDependencies:
+  expo-share-intent@9.0.0: patches/expo-share-intent@9.0.0.patch

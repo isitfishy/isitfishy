@@ -4,8 +4,9 @@
 [![mobile](https://github.com/isitfishy/isitfishy/actions/workflows/mobile.yml/badge.svg)](https://github.com/isitfishy/isitfishy/actions/workflows/mobile.yml)
 ![License](https://img.shields.io/badge/license-MIT-green)
 
-Scam checker for links, QR codes and SMS messages. Paste a message, share a link or scan a
-QR code and get a risk band with a plain-language explanation, in six languages.
+Scam checker for links, QR codes, SMS messages and files. Paste a message, share a link or
+a file, or scan a QR code and get a risk band with a plain-language explanation, in six
+languages.
 
 The app, API and infrastructure are in this repository. The scoring service that decides
 the risk band is a separate, private component and deliberately not documented, so scammers

@@ -7,6 +7,19 @@ api:
   replicas: 1
   # How long the API waits for the scorer. Keep it above the scorer's slowest answer.
   scorerTimeoutMs: 75000
+  # How long the API waits for the scorer on a file check, which reads the file and then
+  # checks the links found in it. Never less than scorerTimeoutMs.
+  fileTimeoutMs: 120000
+  # Largest file POST /v1/check/file accepts, in bytes. Empty keeps the API default of 32 MiB
+  # (33554432). Keep it at or below the scorer's own limit, or large files end in a 413 there.
+  fileMaxBytes: ""
+  # Uploads the API holds in memory at once; more get 503 straight away. Empty keeps the
+  # default of 4. Each held upload can take
+  # twice fileMaxBytes for a moment, so keep resources.limits.memory above
+  # fileConcurrency x 2 x fileMaxBytes plus about 150Mi (4 x 64Mi + 150Mi fits in 512Mi).
+  fileConcurrency: ""
+  # How long a whole upload may take to arrive before it is dropped. Empty keeps 60000.
+  fileUploadTimeoutMs: ""
   resources:
     requests: { cpu: 50m, memory: 128Mi }
     limits: { cpu: "1", memory: 512Mi }

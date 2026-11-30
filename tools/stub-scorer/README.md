@@ -17,6 +17,13 @@ docker build -t stub-scorer .
 
 - `GET /healthz` returns `{"status":"ok"}`.
 - `POST /v1/check` takes `{"input": "<text>"}` and returns `{"public": CheckResult, "report": ReportFacts | null}`.
+- `POST /v1/file` takes `multipart/form-data` with one field named `file` (up to 32 MiB).
+  The file is not analysed: the answer is medium and unverified, with a `file` card that
+  holds its size and SHA-256, `checked: false` and `unread_only: true`, so the app shows it
+  as not verified. A missing or empty file answers `422`,
+  a larger one `413`.
+- `POST /v1/hash` takes `{"sha256": "<64 hex digits>"}` and answers the same way, without
+  a size.
 
 ## Demo answers
 
@@ -30,6 +37,7 @@ compared with the fixtures. A fixture matches its domain and every subdomain of 
 | `example.com` and subdomains | low, one `reassurance` reason |
 | anything else | low and `unverified`, "the demo scorer cannot judge this link" |
 | no link in the input | low and `unverified`, `report` is `null` |
+| any file or hash | medium and `unverified`, "the demo scorer does not analyse files" |
 
 ```sh
 curl -s localhost:8000/v1/check -H 'content-type: application/json' \

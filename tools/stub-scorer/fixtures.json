@@ -92,5 +92,30 @@
         }
       }
     ]
+  },
+  "file": {
+    "verdict": "medium",
+    "unverified": true,
+    "reasons": [
+      {
+        "group": "warning",
+        "message": {
+          "tr": "Demo puanlayıcı dosyaları incelemez. Bu dosya doğrulanamadı; gerçek bir kontrol için tam puanlayıcı gerekir.",
+          "en": "The demo scorer does not analyse files. This file could not be verified; a real check needs the full scorer.",
+          "de": "Der Demo-Bewerter analysiert keine Dateien. Diese Datei konnte nicht überprüft werden; für eine echte Prüfung ist der vollständige Bewerter nötig.",
+          "es": "El evaluador de demostración no analiza archivos. No se pudo verificar este archivo; una comprobación real necesita el evaluador completo.",
+          "fr": "L'évaluateur de démonstration n'analyse pas les fichiers. Ce fichier n'a pas pu être vérifié ; une vraie vérification nécessite l'évaluateur complet.",
+          "it": "Il valutatore demo non analizza i file. Questo file non è stato verificato; un controllo reale richiede il valutatore completo."
+        }
+      }
+    ]
+  },
+  "fileType": {
+    "tr": "Dosya (demo puanlayıcı türünü belirlemez)",
+    "en": "File (the demo scorer does not identify the type)",
+    "de": "Datei (der Demo-Bewerter erkennt den Typ nicht)",
+    "es": "Archivo (el evaluador de demostración no identifica el tipo)",
+    "fr": "Fichier (l'évaluateur de démonstration n'identifie pas le type)",
+    "it": "File (il valutatore demo non riconosce il tipo)"
   }
 }

@@ -26,8 +26,11 @@ jobs:
         id: api
         run: |
           if [ -z "$EXPO_PUBLIC_API_URL" ]; then
-            echo "::notice::Set the PUBLIC_API_URL repository variable to an https address to attach an Android APK to releases."
+            echo "::notice::No APK was built: the PUBLIC_API_URL repository variable is not set. Configure a release signing key before setting it; see CONTRIBUTING.md."
             echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [[ "$EXPO_PUBLIC_API_URL" != https://?* ]]; then
+            echo "::error::The PUBLIC_API_URL repository variable must be an address that starts with https://"
+            exit 1
           else
             echo "ready=true" >> "$GITHUB_OUTPUT"
           fi
@@ -57,6 +60,42 @@ jobs:
           pnpm exec expo prebuild --platform android --no-install
           cd android && ./gradlew assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/isitfishy-$TAG.apk"
+
+      # Until a release key is configured, the Expo template signs release builds with its
+      # debug keystore. That keystore is public, so such a package is never attached.
+      - name: Check the APK signature
+        if: steps.api.outputs.ready == 'true'
+        run: |
+          # apksigner ships with the SDK build-tools; use the newest version installed.
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          apksigner=""
+          if [ -n "$sdk" ] && [ -d "$sdk/build-tools" ]; then
+            apksigner=$(find "$sdk/build-tools" -mindepth 2 -maxdepth 2 -name apksigner | sort -V | tail -n 1)
+          fi
+          if [ -z "$apksigner" ]; then
+            echo "::error::No apksigner in the Android SDK build-tools, so the APK signature cannot be checked."
+            exit 1
+          fi
+          certs=$("$apksigner" verify --print-certs "$RUNNER_TEMP/isitfishy-$TAG.apk") || {
+            # What the tool printed says why.
+            printf '%s\n' "$certs"
+            echo "::error::apksigner could not verify the APK signature."
+            exit 1
+          }
+          printf '%s\n' "$certs"
+          case "$certs" in
+            *"CN=Android Debug"*)
+              echo "::error::The APK is signed with the Android debug key. Configure a release signing key before publishing it."
+              exit 1
+              ;;
+            *"certificate DN:"*)
+              echo "The APK is not signed with the Android debug key."
+              ;;
+            *)
+              echo "::error::apksigner printed no signer certificate for the APK."
+              exit 1
+              ;;
+          esac
 
       - name: Attach the APK to the release
         if: steps.api.outputs.ready == 'true'

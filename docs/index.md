@@ -4,11 +4,11 @@ title: IsItFishy
 
 # IsItFishy
 
-Scam checker for links, QR codes and SMS messages.
+Scam checker for links, QR codes, SMS messages and files.
 
-Paste a message, share a link or scan a QR code, and IsItFishy answers with a risk band,
-**low**, **medium** or **high**, and the reasons behind it in plain language. The app speaks
-Turkish, English, German, Spanish, French and Italian.
+Paste a message, share a link or a file, or scan a QR code, and IsItFishy answers with a
+risk band, **low**, **medium** or **high**, and the reasons behind it in plain language. The
+app speaks Turkish, English, German, Spanish, French and Italian.
 
 <div class="grid" markdown>
 

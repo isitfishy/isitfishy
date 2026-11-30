@@ -25,6 +25,16 @@ spec:
               value: "postgresql://{{ .Values.postgres.user }}:$(POSTGRES_PASSWORD)@postgres:5432/{{ .Values.postgres.database }}"
             - { name: SCORER_URL, value: "http://scorer:8000" }
             - { name: SCORER_TIMEOUT_MS, value: {{ .Values.api.scorerTimeoutMs | quote }} }
+            - { name: FILE_TIMEOUT_MS, value: {{ .Values.api.fileTimeoutMs | quote }} }
+            {{- with .Values.api.fileMaxBytes }}
+            - { name: FILE_MAX_BYTES, value: {{ . | int64 | quote }} }
+            {{- end }}
+            {{- with .Values.api.fileConcurrency }}
+            - { name: FILE_CONCURRENCY, value: {{ . | int64 | quote }} }
+            {{- end }}
+            {{- with .Values.api.fileUploadTimeoutMs }}
+            - { name: FILE_UPLOAD_TIMEOUT_MS, value: {{ . | int64 | quote }} }
+            {{- end }}
             - { name: PORT, value: "3000" }
             {{- with .Values.admin.tokenSecret }}
             - name: ADMIN_TOKEN

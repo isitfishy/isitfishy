@@ -13,6 +13,9 @@ short version.
 - **Only link addresses may leave our servers.** The address of each link, without its
   query string and fragment, may be checked with security services we use. Your message and
   anything that identifies you are never shared.
+- **Files are checked in memory and discarded.** A file you check is read in memory, never
+  run, and not stored or logged. Only its SHA-256 fingerprint is sent to malware lookup
+  services; links inside it are handled like links you paste.
 - **No accounts.** The app has no sign-up, no device identifier and no advertising. It does
   not ask for your phone number, contacts or location.
 - **Your history stays on your phone.** Recent checks are kept only on the device, until you

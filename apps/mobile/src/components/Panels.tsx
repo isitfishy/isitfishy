@@ -70,8 +70,11 @@ export function History(props: {
               size={20}
               color={theme.verdict[shown(entry.result)]}
             />
+            {entry.kind === 'file' && (
+              <Ionicons name="document-text-outline" size={18} color={theme.muted} />
+            )}
             <Text style={styles.rowText} numberOfLines={1}>
-              {preview(entry.input)}
+              {entry.kind === 'file' ? entry.input || s.file.unnamed : preview(entry.input)}
             </Text>
           </Pressable>
         ))}

@@ -6,13 +6,16 @@ import { api } from '../api';
 import {
   evidence,
   familyMessage,
+  nextStep,
   openable,
   reasons,
   reassurances,
   shown,
 } from '../format';
+import { fileView, localized } from '../fileCard';
 import type { Lang } from '../i18n';
 import { t } from '../i18n';
+import { FileCard } from './FileCard';
 import { HelpSheet } from './Panels';
 import { FONTS, type Theme, useTheme, verdictIcon } from '../theme';
 
@@ -34,6 +37,11 @@ export function ResultCard({ result, lang }: { result: CheckResult; lang: Lang }
   const favour = reassurances(result, lang);
   const leadsTo = result.destination;
   const link = result.link;
+  // A checked file gets its own card and wording about the file instead of a site.
+  const file = fileView(result, lang);
+  const headline = file ? s.fileHeadline[view] : s.headline[view];
+  // Why there is no picture of the page. A server that predates the reason sends none.
+  const noPicture = result.preview ? null : localized(result.no_preview, lang);
   const [sent, setSent] = useState<{ kind: ReportKind; state: Send } | null>(null);
   const [showHelp, setShowHelp] = useState(false);
   const [showPage, setShowPage] = useState(false);
@@ -44,6 +52,9 @@ export function ResultCard({ result, lang }: { result: CheckResult; lang: Lang }
   // Asking for a decision only fits a result with warning signs, not an unknown site.
   const alarm = view === 'high' || view === 'medium' ? view : null;
   const target = link ? openable(link) : null;
+  // What to do about a link that could not be verified. A file has its own advice on its card.
+  // With a step on screen the note above it only says why, so the advice is not said twice.
+  const step = view === 'unverified' && !file ? nextStep(result, lang) : null;
 
   function shareWithFamily() {
     // The share sheet only ever gets the summary and the defanged link, never the message.
@@ -77,10 +88,16 @@ export function ResultCard({ result, lang }: { result: CheckResult; lang: Lang }
     }
   }
 
-  function Section(props: { title: string; lines: string[]; icon: IconName; tint: string }) {
+  function Section(props: {
+    title: string;
+    lines: string[];
+    icon: IconName;
+    tint: string;
+    testID?: string;
+  }) {
     if (props.lines.length === 0) return null;
     return (
-      <View style={styles.section}>
+      <View testID={props.testID} style={styles.section}>
         <Text style={styles.sectionTitle}>{props.title}</Text>
         {props.lines.map((line) => (
           <View key={line} style={styles.line}>
@@ -101,7 +118,9 @@ export function ResultCard({ result, lang }: { result: CheckResult; lang: Lang }
           <Text testID="verdict" style={[styles.verdict, { color }]}>
             {s.verdict[view]}
           </Text>
-          <Text style={styles.headline}>{s.headline[view]}</Text>
+          <Text testID="headline" style={styles.headline}>
+            {headline}
+          </Text>
         </View>
       </View>
       <View style={[styles.meter, { backgroundColor: theme.tint[view] }]} accessibilityLabel={s.verdict[view]}>
@@ -117,7 +136,7 @@ export function ResultCard({ result, lang }: { result: CheckResult; lang: Lang }
         {alarm && (
           <View testID="stop" style={[styles.stop, { borderColor: color }]}>
             <Text style={[styles.stopTitle, { color }]}>{s.stopTitle[alarm]}</Text>
-            <Text style={styles.lineText}>{s.stopBody}</Text>
+            <Text style={styles.lineText}>{file ? s.fileStopBody : s.stopBody}</Text>
             {stop === null ? (
               <>
                 <Text style={styles.lineText}>{s.stopPressure}</Text>
@@ -147,6 +166,7 @@ export function ResultCard({ result, lang }: { result: CheckResult; lang: Lang }
             )}
           </View>
         )}
+        {file && <FileCard view={file} lang={lang} />}
         {leadsTo && (
           <View style={styles.address}>
             <Ionicons name="link" size={16} color={theme.muted} />
@@ -197,17 +217,30 @@ export function ResultCard({ result, lang }: { result: CheckResult; lang: Lang }
             </Pressable>
           </View>
         )}
+        {noPicture && (
+          <View testID="no-preview" style={styles.line}>
+            <Ionicons name="image-outline" size={18} color={theme.muted} style={styles.lineIcon} />
+            <Text style={[styles.note, styles.grow]}>{noPicture}</Text>
+          </View>
+        )}
         {view === 'low' && (
           <Text testID="low-verify" style={styles.lineText}>
-            {s.lowVerify}
+            {file ? s.fileLowVerify : s.lowVerify}
           </Text>
         )}
-        {view === 'low' && <Text style={styles.note}>{s.lowNote}</Text>}
+        {view === 'low' && <Text style={styles.note}>{file ? s.fileLowNote : s.lowNote}</Text>}
         {view === 'unverified' && (
           <Text testID="unverified-note" style={styles.note}>
-            {s.unverifiedNote}
+            {file ? s.fileUnverifiedNote : step ? s.unverifiedWhy : s.unverifiedNote}
           </Text>
         )}
+        <Section
+          testID="next-step"
+          title={s.nextStep}
+          lines={step ? [step] : []}
+          icon="arrow-forward-circle-outline"
+          tint={color}
+        />
 
         {risky && (
           <Pressable

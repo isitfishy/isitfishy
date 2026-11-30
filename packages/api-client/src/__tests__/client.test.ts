@@ -19,12 +19,13 @@ describe('createApiClient', () => {
     expect(init?.body).toBe(JSON.stringify({ input: 'hello' }));
   });
 
-  it('sends no body on GET requests', async () => {
-    const fetch = fakeFetch(200, []);
-    const api = createApiClient({ baseUrl: 'http://api.test', fetch });
+  it('returns the next step of a result that could not be verified', async () => {
+    const step = { en: 'Check the link again tomorrow.' };
+    const body = { verdict: 'low', unverified: true, reasons: [], next_step: step };
+    const api = createApiClient({ baseUrl: 'http://api.test', fetch: fakeFetch(200, body) });
 
-    await expect(api.trending()).resolves.toEqual([]);
-    expect(fetch.mock.calls[0][1]?.body).toBeUndefined();
+    const result = await api.check('hello');
+    expect(result.next_step).toEqual(step);
   });
 
   it('throws ApiError with the status and body on failure', async () => {

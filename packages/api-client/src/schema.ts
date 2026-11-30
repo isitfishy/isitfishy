@@ -36,6 +36,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/check/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Check_checkFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/check/hash": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["Check_checkHash"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reports": {
         parameters: {
             query?: never;
@@ -46,22 +78,6 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["Reports_create"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/reports/trending": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get: operations["Reports_trending"];
-        put?: never;
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -94,6 +110,77 @@ export interface components {
                 [key: string]: string;
             };
         };
+        FileLookup: {
+            /** @description Registry name, with its credit. */
+            source: string;
+            /** @description When it was asked (UTC). */
+            checked_at: string;
+            /** @description Its answer in plain words, by language. */
+            message: {
+                [key: string]: string;
+            };
+            first_seen?: string | null;
+            /** @description Malware family. */
+            family?: string | null;
+        };
+        FileArchive: {
+            entries: number | null;
+            has_program: boolean;
+            encrypted: boolean;
+        };
+        FileApk: {
+            /** @description Android package name. */
+            package: string | null;
+            /** @description App name as shown on the phone. */
+            label: string | null;
+            /** @description Who signed the app. */
+            signer: string | null;
+        };
+        /** @enum {string} */
+        IosKind: "profile" | "ipa" | "manifest";
+        FileIos: {
+            kind: components["schemas"]["IosKind"] | null;
+            organization: string | null;
+            display_name: string | null;
+        };
+        FileCard: {
+            /** @description File name, sanitised. */
+            name: string | null;
+            /** @description What the file really is, by language. */
+            type: {
+                [key: string]: string;
+            };
+            /** @description Size in bytes. */
+            size: number | null;
+            /** @description Domain the file comes from. */
+            source: string | null;
+            /** @description SHA-256 to copy, when taken. */
+            sha256: string | null;
+            /** @description Why no SHA-256 was taken, by language. */
+            no_hash: {
+                [key: string]: string;
+            } | null;
+            lookups: components["schemas"]["FileLookup"][];
+            archive?: components["schemas"]["FileArchive"] | null;
+            /** @description What to do, by language. */
+            advice?: {
+                [key: string]: string;
+            } | null;
+            /** @description False when the file contents could not be read. */
+            checked?: boolean;
+            /** @description What the check could not do, by language (no QR code found in a picture). */
+            note?: {
+                [key: string]: string;
+            } | null;
+            /** @description True when the verdict is medium only because the file could not be read: nothing was found against it. */
+            unread_only?: boolean;
+            /** @description Links found inside the file. */
+            links_found?: number;
+            /** @description QR codes found inside the file. */
+            qr_found?: number;
+            apk?: components["schemas"]["FileApk"] | null;
+            ios?: components["schemas"]["FileIos"] | null;
+        };
         CheckResult: {
             verdict: components["schemas"]["Verdict"];
             /** @description True when the verdict is low but nothing speaks for the link. */
@@ -104,7 +191,24 @@ export interface components {
             destination?: string | null;
             /** @description Base64 JPEG of the page behind the link, when it could be opened. */
             preview?: string | null;
+            /** @description Why there is no preview, by language. Absent when there is one or the reason is not known. */
+            no_preview?: {
+                [key: string]: string;
+            };
             reasons: components["schemas"]["Reason"][];
+            /** @description The file the check was about, when there was one. Absent otherwise. */
+            file?: components["schemas"]["FileCard"];
+            /** @description The one thing to do now, by language, when a link could not be verified. Absent otherwise. */
+            next_step?: {
+                [key: string]: string;
+            };
+        };
+        CheckHashDto: {
+            /**
+             * @description SHA-256 of a file too large to send, as 64 hex digits. Only this value is looked up.
+             * @example e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
+             */
+            sha256: string;
         };
         /** @enum {string} */
         ReportCategory: "CARGO" | "BANK" | "GOVERNMENT" | "TELECOM" | "OTHER";
@@ -125,11 +229,6 @@ export interface components {
             id: string;
             /** Format: date-time */
             createdAt: string;
-        };
-        TrendingDomain: {
-            registeredDomain: string;
-            /** @description Reports in the last 7 days. */
-            reports: number;
         };
     };
     responses: never;
@@ -195,6 +294,105 @@ export interface operations {
             };
         };
     };
+    Check_checkFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /**
+                     * Format: binary
+                     * @description The file to check, any type. Analysed in memory and never stored.
+                     */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckResult"];
+                };
+            };
+            /** @description No file in the "file" field, or an empty one. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The file is over the size limit (32 MiB by default). */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    Check_checkHash: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckHashDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CheckResult"];
+                };
+            };
+            /** @description Not a SHA-256 in hex. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Temporarily unavailable. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     Reports_create: {
         parameters: {
             query?: never;
@@ -228,25 +426,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    Reports_trending: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TrendingDomain"][];
-                };
             };
         };
     };

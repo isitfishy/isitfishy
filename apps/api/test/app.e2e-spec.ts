@@ -6,6 +6,12 @@ import { configureApp } from '../src/app.setup';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ScorerClient } from '../src/scorer/scorer.client';
 
+const answer = () =>
+  Promise.resolve({
+    public: { verdict: 'low', unverified: true, link: null, destination: null, reasons: [] },
+    report: null,
+  });
+
 describe('API (e2e)', () => {
   let app: NestExpressApplication;
 
@@ -14,19 +20,7 @@ describe('API (e2e)', () => {
       .overrideProvider(PrismaService)
       .useValue({})
       .overrideProvider(ScorerClient)
-      .useValue({
-        check: () =>
-          Promise.resolve({
-            public: {
-              verdict: 'low',
-              unverified: true,
-              link: null,
-              destination: null,
-              reasons: [],
-            },
-            report: null,
-          }),
-      })
+      .useValue({ check: answer, file: answer, hash: answer })
       .compile();
     app = moduleRef.createNestApplication<NestExpressApplication>();
     configureApp(app);
@@ -47,5 +41,21 @@ describe('API (e2e)', () => {
       .send({ input: 'hi', extra: 1 })
       .expect(400);
     await request(app.getHttpServer()).post('/v1/check').send({ input: 'hi' }).expect(200);
+  });
+
+  it('POST /v1/check/file takes a multipart file', async () => {
+    await request(app.getHttpServer())
+      .post('/v1/check/file')
+      .attach('file', Buffer.from('%PDF-1.7'), 'a.pdf')
+      .expect(200);
+    await request(app.getHttpServer()).post('/v1/check/file').expect(400);
+  });
+
+  it('POST /v1/check/hash validates the hash', async () => {
+    await request(app.getHttpServer()).post('/v1/check/hash').send({ sha256: 'x' }).expect(400);
+    await request(app.getHttpServer())
+      .post('/v1/check/hash')
+      .send({ sha256: '0'.repeat(64) })
+      .expect(200);
   });
 });

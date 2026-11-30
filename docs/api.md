@@ -1,20 +1,22 @@
 # API
 
-The API in `apps/api` is a NestJS service. All request and response bodies are JSON.
+The API in `apps/api` is a NestJS service. Request and response bodies are JSON, except
+the file upload, which is `multipart/form-data`.
 
 ## Endpoints
 
 | Method and path | What | Rate limit per client |
 | --- | --- | --- |
 | `POST /v1/check` | Check a link, QR payload or SMS text | 20 a minute |
+| `POST /v1/check/file` | Check a file: an app, a profile, a document, an archive or a picture with a QR code | 10 a minute |
+| `POST /v1/check/hash` | Check a file too large to send, by its SHA-256 | 20 a minute |
 | `POST /v1/reports` | Report a link as a scam, or say a warning was wrong | 10 a minute |
-| `GET /v1/reports/trending` | Most reported domains in the last 7 days | 120 a minute |
 | `GET /healthz` | Liveness check, answers `{"status": "ok"}` | none |
 | `GET /v1/admin/...` | Review queue for reports | needs `ADMIN_TOKEN` |
 | `GET /admin` | Review page; its actions call `/v1/admin/...` | none to load |
 
 A client over its limit gets `429`. When the scoring service cannot be reached or fails,
-`/v1/check` and `/v1/reports` answer `503`.
+the check routes and `/v1/reports` answer `503`.
 
 ### Check
 
@@ -45,6 +47,29 @@ It is checked in memory and never stored. The answer is a `CheckResult`:
 The fields are described in the [scoring service contract](scoring-contract.md#checkresult),
 since the API passes them through from the scorer.
 
+### Files
+
+```bash
+curl -s https://api.example.org/v1/check/file -F 'file=@invoice.pdf'
+curl -s https://api.example.org/v1/check/hash -H 'content-type: application/json' \
+  -d '{"sha256": "<64 hex digits>"}'
+```
+
+`POST /v1/check/file` takes one file of any type in a multipart field named `file`, up to
+32 MiB (`FILE_MAX_BYTES`). A missing or empty file answers `400` and a larger one `413`. The
+file is held in memory while it is checked and then dropped; it is never written to disk,
+and its name and contents are never logged. `POST /v1/check/hash` takes the SHA-256 of a
+file too large to send and looks only that up; a malformed hash answers `400`.
+
+Both answer a `CheckResult` with a `file` object: what the file really is, its size and
+SHA-256, what the malware lookups said, how many links and QR codes were found inside, facts
+about an app or iOS profile, and advice. `file.checked` is `false` when the contents could
+not be read, for example an encrypted or damaged file; the app shows such a file as not
+verified. `file.unread_only` is `true` when that is the
+only reason for a suspicious verdict, and `file.note` says what the check could not do, such
+as finding no QR code in a picture.
+The fields are listed under `FileCard` in the [OpenAPI document](#openapi-document).
+
 ### Reports
 
 ```bash
@@ -64,9 +89,6 @@ alone: the API answers `400` when it is missing or outside 4 to 2048 characters,
 does not parse as an address (a link with text around it does not), and when the scorer
 finds no link in it. Nothing is stored then. Otherwise the answer is `201` with the new
 report's `id` and `createdAt`.
-
-`GET /v1/reports/trending` returns up to 20 `{registeredDomain, reports}` entries. Disputed
-warnings and reports a reviewer rejected are not counted.
 
 ### Review
 

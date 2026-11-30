@@ -1,13 +1,12 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiCreatedResponse,
-  ApiOkResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import { CreateReportDto, ReportView, TrendingDomain } from './reports.dto';
+import { CreateReportDto, ReportView } from './reports.dto';
 import { ReportsService } from './reports.service';
 
 @ApiTags('reports')
@@ -22,11 +21,5 @@ export class ReportsController {
   @ApiTooManyRequestsResponse()
   create(@Body() dto: CreateReportDto): Promise<ReportView> {
     return this.reports.create(dto);
-  }
-
-  @Get('trending')
-  @ApiOkResponse({ type: [TrendingDomain] })
-  trending(): Promise<TrendingDomain[]> {
-    return this.reports.topDomains();
   }
 }

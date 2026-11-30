@@ -21,8 +21,8 @@ another API, set `EXPO_PUBLIC_API_URL`:
 EXPO_PUBLIC_API_URL=https://api.example.org pnpm --filter @isitfishy/mobile start
 ```
 
-Sharing text to the app from another app needs a development or store build; Expo Go does
-not register the share target.
+Sharing text or a file to the app from another app needs a development or store build;
+Expo Go does not register the share target.
 
 ## Tests
 
@@ -46,6 +46,9 @@ cd android && ./gradlew assembleRelease
 
 The APK ends up in `android/app/build/outputs/apk/release/`. `EXPO_PUBLIC_API_URL` is read
 at build time, so set it to the API the build should use.
+
+Until a release signing key is configured, this build is signed with the template's debug
+key, which is public. Use it for testing on your own devices and do not hand it out.
 
 Release builds only talk HTTPS. For a build that must reach a local API over plain HTTP,
 as in the end-to-end tests, set `E2E=1` when running `expo prebuild`; never ship such a
