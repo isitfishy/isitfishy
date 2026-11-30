@@ -100,7 +100,7 @@ uvx zensical@0.0.74 build --strict
    is set to the API's `https` address. Release signing is not set up yet and the job
    refuses a debug-signed package, so leave the variable unset for now.
 
-The first release is `v0.1.0`, the chart's current `appVersion`. A package pushed to GitHub
+A release tag must match the chart's `appVersion` (now `0.2.0`). A package pushed to GitHub
 Container Registry for the first time is private: make it public in the package settings
 once, so clusters can pull it without credentials.
 

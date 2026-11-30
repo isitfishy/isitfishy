@@ -5,7 +5,7 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
     .setTitle('isitfishy API')
     .setDescription('Check links, QR payloads and SMS text; report scam links.')
-    .setVersion('0.1.0')
+    .setVersion('0.2.0')
     .build();
   return SwaggerModule.createDocument(app, config, {
     operationIdFactory: (controller, method) =>

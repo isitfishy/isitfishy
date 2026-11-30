@@ -1,6 +1,6 @@
 {
   "name": "@isitfishy/api-client",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Typed client for the isitfishy API, generated from its OpenAPI document",
   "private": true,
   "license": "MIT",
