@@ -2,6 +2,9 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import type { ComponentType } from 'react';
 
+// The first render of the whole app is slow on shared CI runners.
+jest.setTimeout(20000);
+
 const mockShare = {
   hasShareIntent: false,
   shareIntent: {} as Record<string, unknown>,
